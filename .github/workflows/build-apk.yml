@@ -1,0 +1,95 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Учет весов/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies and create Android project
+        working-directory: "Учет весов"
+        run: |
+          npm install
+          npx cap add android
+
+      - name: Configure Android permissions
+        working-directory: "Учет весов"
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          android = "{http://schemas.android.com/apk/res/android}"
+          tree = ET.parse(path)
+          root = tree.getroot()
+
+          required = [
+              ("uses-permission", "android.permission.CAMERA"),
+              ("uses-feature", "android.hardware.camera"),
+              ("uses-permission", "android.permission.READ_EXTERNAL_STORAGE"),
+              ("uses-permission", "android.permission.WRITE_EXTERNAL_STORAGE"),
+          ]
+          for tag, name in required:
+              found = any(
+                  node.tag == tag and node.get(android + "name") == name
+                  for node in root.findall(tag)
+              )
+              if not found:
+                  node = ET.Element(tag, {android + "name": name})
+                  if name == "android.hardware.camera":
+                      node.set(android + "required", "false")
+                  if name == "android.permission.READ_EXTERNAL_STORAGE":
+                      node.set(android + "maxSdkVersion", "32")
+                  if name == "android.permission.WRITE_EXTERNAL_STORAGE":
+                      node.set(android + "maxSdkVersion", "29")
+                  root.insert(0, node)
+
+          application = root.find("application")
+          if application is not None:
+              application.set(android + "requestLegacyExternalStorage", "true")
+
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
+
+      - name: Sync Capacitor and build APK
+        working-directory: "Учет весов"
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-weights-apk
+          path: "Учет весов/android/app/build/outputs/apk/debug/app-debug.apk"
+          if-no-files-found: error
+          retention-days: 30
