@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "Учет весов/**"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "www/**"
       - ".github/workflows/build-apk.yml"
 
 permissions:
@@ -38,13 +41,11 @@ jobs:
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install dependencies and create Android project
-        working-directory: "Учет весов"
         run: |
           npm install
           npx cap add android
 
       - name: Configure Android permissions
-        working-directory: "Учет весов"
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -85,7 +86,6 @@ jobs:
           PY
 
       - name: Sync Capacitor and build APK
-        working-directory: "Учет весов"
         run: |
           npx cap sync android
           cd android
@@ -96,6 +96,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gym-weights-apk
-          path: "Учет весов/android/app/build/outputs/apk/debug/app-debug.apk"
+          path: "android/app/build/outputs/apk/debug/app-debug.apk"
           if-no-files-found: error
           retention-days: 30
