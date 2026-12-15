@@ -1,31 +1,29 @@
-# Дневник зала: сборка APK
+# Дневник зала: сборка и автообновление
 
-Данные лежат в файле `gym-weights.json` и папке `photos/` во внутренней памяти приложения (Capacitor Filesystem).
-Полную копию (данные, фото, настройки) сохраняет кнопка «Экспорт» в «Документы/GymTracker/», а восстанавливает «Импорт из файла».
+Приложение (APK) открывает страницу с твоего GitHub Pages и держит копию в кэше. Любое изменение файлов в `www/`
+попадает на телефон при следующем запуске, переустановка не нужна. Данные (тренажёры, фото) лежат на телефоне.
 
-## Способ 1. Без Android Studio (GitHub)
-1. Создай репозиторий на github.com и загрузи все файлы проекта из корня репозитория, включая `.github`.
-2. Вкладка Actions → Build APK → Run workflow.
-3. Скачай `gym-weights-apk` из Artifacts, внутри `app-debug.apk`, и установи на телефон.
+## Один раз
+1. Создай на github.com репозиторий (публичный, для бесплатных Pages) и загрузи в него все файлы из этой папки, включая `.github` и `debug.keystore`. Ветка `main`.
+2. Settings → Pages → Source: **GitHub Actions**.
+3. Actions → Build → Run workflow. Когда зелёная галочка, скачай `gym-weights-apk` из Artifacts и установи `app-debug.apk`.
+   Телефону нужен интернет при первом запуске, потом приложение открывается и без сети из кэша.
 
-## Способ 2. Локально (Node 18+, JDK 17, Android SDK)
-```
-npm install
-npx cap add android
-```
-Затем в `android/app/src/main/AndroidManifest.xml` перед `<application` добавь:
-```
-<uses-permission android:name="android.permission.CAMERA" />
-<uses-feature android:name="android.hardware.camera" android:required="false" />
-<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
-```
-и атрибут `android:requestLegacyExternalStorage="true"` в тег `<application`. После этого:
-```
-npx cap sync android
-cd android && ./gradlew assembleDebug
-```
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+## Как обновлять
+Замени `www/index.html` (или другие файлы) в репозитории и сделай commit в `main`. Через 1 до 2 минут страница обновится,
+приложение подтянет её при следующем открытии. Кнопка «Обновить приложение» в настройках сбрасывает кэш принудительно.
+
+## Если нужен новый APK
+Нужен только при изменении нативной части (разрешения, плагины). Устанавливай поверх старого: ключ подписи постоянный
+(`debug.keystore`), номер версии растёт сам, поэтому данные остаются.
+
+## Без сайта (полностью офлайн)
+Удали блок `"server"` из `capacitor.config.json`. Тогда страницы берутся из APK и обновляются только новой сборкой.
+
+## Локальная сборка
+Node 18+, JDK 17, Android SDK: `npm install`, `npx cap add android`, добавь разрешения из `.github/workflows/build.yml`,
+`npx cap sync android`, скопируй `debug.keystore` в `~/.android/`, `cd android && ./gradlew assembleDebug`.
+Подставь адрес сайта вместо `__APP_URL__` в `capacitor.config.json`.
 
 ## Встроенные фото тренажёров
-Положи JPG в `www/img/machines/` (имена в `www/img/machines/README.txt`), затем заново собери APK.
+Положи JPG в `www/img/machines/` (имена в `README.txt` рядом), сделай commit.
